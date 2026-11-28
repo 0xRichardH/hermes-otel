@@ -16,7 +16,6 @@ out via one ``PeriodicExportingMetricReader`` per backend that supports them.
 from __future__ import annotations
 
 import atexit
-import os
 import time
 from typing import Any, Dict, List, Optional
 
@@ -24,6 +23,7 @@ from . import backends as _backends
 from .backends import _TRACES_ONLY, _ResolvedBackend
 from .debug_utils import debug_log, logger
 from .plugin_config import BackendConfig, HermesOtelConfig, load_config
+from .profile_env import getenv
 from .session_state import SessionState
 
 # Re-exported for tests (conftest resets _PARENT_STACK between runs).
@@ -57,7 +57,7 @@ except ImportError as e:
 class HermesOTelPlugin:
     """OpenTelemetry tracer manager for the Hermes plugin.
 
-    Uses a global TracerProvider set up once at plugin registration.
+    Owns the tracer provider for this plugin registration.
     All hooks share this instance via the module-level get_tracer().
     """
 
@@ -171,8 +171,8 @@ class HermesOTelPlugin:
 
     @staticmethod
     def _wants_langsmith() -> bool:
-        return os.getenv("LANGSMITH_TRACING", "").strip().lower() == "true" and bool(
-            os.getenv("LANGSMITH_API_KEY", "").strip()
+        return getenv("LANGSMITH_TRACING", "").strip().lower() == "true" and bool(
+            getenv("LANGSMITH_API_KEY", "").strip()
         )
 
     def _init_otlp_from_env(self) -> bool:
@@ -245,7 +245,7 @@ class HermesOTelPlugin:
             attrs.update(self.config.global_tags)
         if self.config.resource_attributes:
             attrs.update(self.config.resource_attributes)
-        project_name = self.config.project_name or os.getenv("OTEL_PROJECT_NAME", "").strip()
+        project_name = self.config.project_name or getenv("OTEL_PROJECT_NAME", "").strip()
         if project_name:
             attrs["openinference.project.name"] = project_name
         return Resource.create(attrs)
@@ -332,16 +332,16 @@ class HermesOTelPlugin:
             if self._metric_readers:
                 self._metric_reader = self._metric_readers[0]
 
-            trace.set_tracer_provider(provider)
-            self.tracer = trace.get_tracer("hermes-otel-plugin")
+            self.tracer = trace.get_tracer("hermes-otel-plugin", tracer_provider=provider)
 
             if metric_readers and _METRICS_AVAILABLE:
                 self._meter_provider = MeterProvider(
                     resource=resource,
                     metric_readers=metric_readers,
                 )
-                metrics.set_meter_provider(self._meter_provider)
-                self._meter = metrics.get_meter("hermes-otel-plugin")
+                self._meter = metrics.get_meter(
+                    "hermes-otel-plugin", meter_provider=self._meter_provider
+                )
                 self._create_metric_instruments()
                 debug_log(f"Metrics initialized for {len(metric_readers)} backend(s)")
 

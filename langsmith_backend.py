@@ -11,7 +11,6 @@ configured backend (LANGSMITH_TRACING=true).
 from __future__ import annotations
 
 import json
-import os
 import urllib.error
 import urllib.request
 import uuid
@@ -19,6 +18,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from .debug_utils import debug_log
+from .profile_env import getenv
 
 # Prefer langsmith uuid7 for time-ordered run IDs
 try:
@@ -66,15 +66,15 @@ class LangSmithBackend:
     @classmethod
     def from_env(cls) -> Optional["LangSmithBackend"]:
         """Create a LangSmithBackend from environment variables, or None."""
-        api_key = os.getenv("LANGSMITH_API_KEY", "").strip()
-        tracing = os.getenv("LANGSMITH_TRACING", "").strip().lower()
+        api_key = getenv("LANGSMITH_API_KEY", "").strip()
+        tracing = getenv("LANGSMITH_TRACING", "").strip().lower()
 
         if tracing != "true" or not api_key:
             return None
 
-        endpoint = os.getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com").strip()
-        project = os.getenv("LANGSMITH_PROJECT", "hermes-langsmith-otel").strip()
-        workspace = os.getenv("LANGSMITH_WORKSPACE_ID", "").strip() or None
+        endpoint = getenv("LANGSMITH_ENDPOINT", "https://api.smith.langchain.com").strip()
+        project = getenv("LANGSMITH_PROJECT", "hermes-langsmith-otel").strip()
+        workspace = getenv("LANGSMITH_WORKSPACE_ID", "").strip() or None
 
         debug_log(f"LangSmith: endpoint={endpoint}, project={project}, uuid7={UUID7_AVAILABLE}")
 
