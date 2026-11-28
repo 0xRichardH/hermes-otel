@@ -21,11 +21,11 @@ type to ``_ENV_PRIORITY``.
 from __future__ import annotations
 
 import base64
-import os
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional
 
 from .plugin_config import BackendConfig
+from .profile_env import getenv
 
 # Backend types whose collectors do not accept OTLP metrics. Pure traces.
 _TRACES_ONLY = {"langfuse", "jaeger", "tempo"}
@@ -98,11 +98,11 @@ def _resolve_secret(
         if v:
             return v
     if env_name:
-        v = os.getenv(env_name, "").strip()
+        v = getenv(env_name, "").strip()
         if v:
             return v
     for name in fallback_envs:
-        v = os.getenv(name, "").strip()
+        v = getenv(name, "").strip()
         if v:
             return v
     return None
@@ -116,7 +116,7 @@ def _display(bc: BackendConfig, t: str) -> str:
 
 
 def _resolve_phoenix(bc: BackendConfig) -> _ResolvedBackend:
-    ep = (bc.endpoint or os.getenv("OTEL_PHOENIX_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_PHOENIX_ENDPOINT", "")).strip()
     if not ep:
         raise ValueError("phoenix requires endpoint")
     extra = dict(bc.headers or {})
@@ -143,9 +143,9 @@ def _resolve_langfuse(bc: BackendConfig) -> _ResolvedBackend:
     )
     if not (pub and sec):
         raise ValueError("langfuse requires public_key and secret_key")
-    ep = (bc.endpoint or os.getenv("OTEL_LANGFUSE_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_LANGFUSE_ENDPOINT", "")).strip()
     if not ep:
-        base = (bc.base_url or os.getenv("LANGFUSE_BASE_URL", "")).strip().rstrip("/")
+        base = (bc.base_url or getenv("LANGFUSE_BASE_URL", "")).strip().rstrip("/")
         root = base if base else "https://cloud.langfuse.com"
         ep = f"{root}/api/public/otel/v1/traces"
     auth = base64.b64encode(f"{pub}:{sec}".encode()).decode()
@@ -165,7 +165,7 @@ def _resolve_langfuse(bc: BackendConfig) -> _ResolvedBackend:
 
 
 def _resolve_signoz(bc: BackendConfig) -> _ResolvedBackend:
-    ep = (bc.endpoint or os.getenv("OTEL_SIGNOZ_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_SIGNOZ_ENDPOINT", "")).strip()
     if not ep:
         raise ValueError("signoz requires endpoint")
     key = _resolve_secret(
@@ -188,7 +188,7 @@ def _resolve_signoz(bc: BackendConfig) -> _ResolvedBackend:
 
 
 def _resolve_jaeger(bc: BackendConfig) -> _ResolvedBackend:
-    ep = (bc.endpoint or os.getenv("OTEL_JAEGER_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_JAEGER_ENDPOINT", "")).strip()
     if not ep:
         raise ValueError("jaeger requires endpoint")
     extra = dict(bc.headers or {})
@@ -203,7 +203,7 @@ def _resolve_jaeger(bc: BackendConfig) -> _ResolvedBackend:
 
 
 def _resolve_tempo(bc: BackendConfig) -> _ResolvedBackend:
-    ep = (bc.endpoint or os.getenv("OTEL_TEMPO_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_TEMPO_ENDPOINT", "")).strip()
     if not ep:
         raise ValueError("tempo requires endpoint")
     extra = dict(bc.headers or {})
@@ -267,7 +267,7 @@ def _resolve_uptrace(bc: BackendConfig) -> _ResolvedBackend:
     carries the ingestion token; the endpoint URL is where OTLP payloads
     land. We don't try to parse the DSN — Uptrace does that server-side.
     """
-    ep = (bc.endpoint or os.getenv("OTEL_UPTRACE_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_UPTRACE_ENDPOINT", "")).strip()
     if not ep:
         raise ValueError("uptrace requires endpoint")
     dsn = _resolve_secret(
@@ -298,7 +298,7 @@ def _resolve_openobserve(bc: BackendConfig) -> _ResolvedBackend:
     The endpoint URL embeds the org in its path, e.g.
     ``http://localhost:5080/api/default/v1/traces``.
     """
-    ep = (bc.endpoint or os.getenv("OTEL_OPENOBSERVE_ENDPOINT", "")).strip()
+    ep = (bc.endpoint or getenv("OTEL_OPENOBSERVE_ENDPOINT", "")).strip()
     if not ep:
         raise ValueError("openobserve requires endpoint")
     user = _resolve_secret(
@@ -313,7 +313,7 @@ def _resolve_openobserve(bc: BackendConfig) -> _ResolvedBackend:
     )
     if not (user and pw):
         raise ValueError("openobserve requires user and password")
-    stream = (bc.stream_name or os.getenv("OTEL_OPENOBSERVE_STREAM", "") or "default").strip()
+    stream = (bc.stream_name or getenv("OTEL_OPENOBSERVE_STREAM", "") or "default").strip()
     auth = base64.b64encode(f"{user}:{pw}".encode()).decode()
     headers: Dict[str, str] = {
         "Authorization": f"Basic {auth}",

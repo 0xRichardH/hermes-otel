@@ -14,12 +14,12 @@ Two ways to pick backends:
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from .debug_utils import logger
+from .profile_env import getenv
 
 Scalar = Union[str, int, float, bool]
 
@@ -300,7 +300,7 @@ def _load_env_overrides() -> Dict[str, Any]:
     out: Dict[str, Any] = {}
 
     def take(key: str, parser):
-        raw = os.getenv(_ENV_PREFIX + key.upper(), "").strip()
+        raw = getenv(_ENV_PREFIX + key.upper(), "").strip()
         if not raw:
             return
         parsed = parser(raw)
@@ -325,15 +325,15 @@ def _load_env_overrides() -> Dict[str, Any]:
     take("capture_full_responses", _parse_bool)
     take("capture_sender_id", _parse_bool)
 
-    proj = os.getenv(_ENV_PREFIX + "PROJECT_NAME", "").strip()
+    proj = getenv(_ENV_PREFIX + "PROJECT_NAME", "").strip()
     if proj:
         out["project_name"] = proj
 
-    level = os.getenv(_ENV_PREFIX + "LOG_LEVEL", "").strip()
+    level = getenv(_ENV_PREFIX + "LOG_LEVEL", "").strip()
     if level:
         out["log_level"] = level.upper()
 
-    attach = os.getenv(_ENV_PREFIX + "LOG_ATTACH_LOGGER", "").strip()
+    attach = getenv(_ENV_PREFIX + "LOG_ATTACH_LOGGER", "").strip()
     if attach:
         out["log_attach_logger"] = attach
 
@@ -348,10 +348,18 @@ def load_config(
 
     Args:
         path: Override config.yaml location (tests).
-        env:  Reserved for future use; env is read via os.getenv directly so
-              existing monkeypatch-based tests keep working.
+        env: Reserved for future use.
     """
-    yaml_path = path if path is not None else DEFAULT_CONFIG_PATH
+    if path is None:
+        try:
+            from hermes_constants import get_hermes_home
+        except ModuleNotFoundError as exc:
+            if exc.name != "hermes_constants":
+                raise
+            path = DEFAULT_CONFIG_PATH
+        else:
+            path = Path(get_hermes_home()) / "plugins" / "hermes_otel" / "config.yaml"
+    yaml_path = path
     yaml_data = _load_yaml(yaml_path)
 
     values: Dict[str, Any] = {}
